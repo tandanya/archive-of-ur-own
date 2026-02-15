@@ -230,12 +230,26 @@ export default function VaultPage() {
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3 mb-6">
               {folders.map(function(f) {
                 return (
-                  <button key={f.id} onClick={function() { setCurrentFolder(f.id); setCurrentFolderName(f.name); }} className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl p-4 text-left hover:border-violet-300 dark:hover:border-violet-600 hover:shadow-sm transition-all group">
-                    <div className="flex items-center gap-2 mb-1">
-                      <svg className="w-5 h-5 text-violet-400" fill="currentColor" viewBox="0 0 20 20"><path d="M2 6a2 2 0 012-2h5l2 2h5a2 2 0 012 2v6a2 2 0 01-2 2H4a2 2 0 01-2-2V6z" /></svg>
-                    </div>
-                    <div className="text-sm font-medium truncate text-gray-700 dark:text-gray-300 group-hover:text-violet-700 dark:group-hover:text-violet-400">{f.name}</div>
-                  </button>
+                                    <div key={f.id} className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl p-4 text-left hover:border-violet-300 dark:hover:border-violet-600 hover:shadow-sm transition-all group relative">
+                    <button onClick={function() { setCurrentFolder(f.id); setCurrentFolderName(f.name); }} className="w-full text-left">
+                      <div className="flex items-center gap-2 mb-1">
+                        <svg className="w-5 h-5 text-violet-400" fill="currentColor" viewBox="0 0 20 20"><path d="M2 6a2 2 0 012-2h5l2 2h5a2 2 0 012 2v6a2 2 0 01-2 2H4a2 2 0 01-2-2V6z" /></svg>
+                      </div>
+                      <div className="text-sm font-medium truncate text-gray-700 dark:text-gray-300 group-hover:text-violet-700 dark:group-hover:text-violet-400">{f.name}</div>
+                    </button>
+                    <button
+                      onClick={function(e) {
+                        e.stopPropagation();
+                        if (confirm('Delete folder "' + f.name + '"? Files inside will be moved to root.')) {
+                          fetch('/api/folders/' + f.id, { method: 'DELETE' }).then(function() { fetchContents(); });
+                        }
+                      }}
+                      className="absolute top-2 right-2 text-xs text-gray-300 dark:text-gray-600 hover:text-red-500 dark:hover:text-red-400 opacity-0 group-hover:opacity-100 transition-opacity"
+                      title="Delete folder"
+                    >
+                      X
+                    </button>
+                  </div>
                 );
               })}
             </div>
