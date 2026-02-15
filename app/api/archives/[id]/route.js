@@ -36,13 +36,19 @@ export async function PUT(request, { params }) {
 
     const body = await request.json();
     const updates = {};
-    ['title', 'description', 'visibility', 'folder_id'].forEach((f) => {
-      if (body[f] !== undefined) updates[f] = body[f];
-    });
+
+    if (body.title !== undefined) updates.title = body.title;
+    if (body.description !== undefined) updates.description = body.description;
+    if (body.visibility !== undefined) updates.visibility = body.visibility;
+    if (body.folder_id !== undefined) updates.folder_id = body.folder_id === '' ? null : body.folder_id;
 
     if (updates.visibility && updates.visibility !== archive.visibility) {
-      const newPath = moveFile(archive.file_path, updates.visibility);
-      updates.file_path = newPath;
+      try {
+        const newPath = moveFile(archive.file_path, updates.visibility);
+        updates.file_path = newPath;
+      } catch (err) {
+        console.error('File move error:', err);
+      }
       logAudit(user.id, 'VISIBILITY_CHANGE', 'archive', params.id, archive.visibility + ' -> ' + updates.visibility);
     }
 
