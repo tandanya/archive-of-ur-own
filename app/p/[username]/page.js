@@ -1,6 +1,8 @@
 'use client';
 import { useState, useEffect } from 'react';
 import { useParams } from 'next/navigation';
+import FilePreview from '@/components/ui/FilePreview';
+import FileModal from '@/components/ui/FileModal';
 
 export default function PortfolioPage() {
   const params = useParams();
@@ -8,6 +10,7 @@ export default function PortfolioPage() {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [selectedItem, setSelectedItem] = useState(null);
 
   useEffect(() => {
     fetch('/api/portfolio?username=' + params.username)
@@ -16,10 +19,11 @@ export default function PortfolioPage() {
       .catch(() => { setError('Portfolio not found'); setLoading(false); });
   }, [params.username]);
 
-  const categoryIcon = (type) => {
-    const icons = { image: '[IMG]', document: '[DOC]', writing: '[TXT]', other: '[FILE]' };
-    return icons[type] || '[FILE]';
-  };
+  useEffect(() => {
+    const handleEsc = (e) => { if (e.key === 'Escape') setSelectedItem(null); };
+    window.addEventListener('keydown', handleEsc);
+    return () => window.removeEventListener('keydown', handleEsc);
+  }, []);
 
   const formatSize = (bytes) => {
     if (bytes === 0) return '0 B';
@@ -44,9 +48,15 @@ export default function PortfolioPage() {
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
             {items.map(item => (
-              <div key={item.id} className="border border-gray-200 rounded-xl overflow-hidden hover:shadow-lg transition-shadow">
-                <div className="h-48 bg-gray-50 flex items-center justify-center">
-                  <span className="text-2xl font-mono text-gray-400">{categoryIcon(item.file_type)}</span>
+              <div key={item.id} onClick={() => setSelectedItem(item)} className="border border-gray-200 rounded-xl overflow-hidden hover:shadow-lg transition-shadow cursor-pointer">
+                <div className="h-48 overflow-hidden">
+                  <FilePreview
+                    filePath={item.file_path}
+                    mimeType={item.mime_type}
+                    fileType={item.file_type}
+                    title={item.title}
+                    size="card"
+                  />
                 </div>
                 <div className="p-4">
                   <h3 className="font-medium text-gray-900 truncate">{item.title}</h3>
@@ -64,6 +74,10 @@ export default function PortfolioPage() {
       <footer className="text-center py-8 text-sm text-gray-400">
         Powered by Archive of Ur Own
       </footer>
+
+      {selectedItem && (
+        <FileModal archive={selectedItem} onClose={() => setSelectedItem(null)} />
+      )}
     </div>
   );
 }

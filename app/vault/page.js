@@ -1,5 +1,7 @@
 'use client';
 import { useState, useEffect, useCallback, useRef } from 'react';
+import FilePreview from '@/components/ui/FilePreview';
+import FileModal from '@/components/ui/FileModal';
 
 export default function VaultPage() {
   const [folders, setFolders] = useState([]);
@@ -9,6 +11,7 @@ export default function VaultPage() {
   const [search, setSearch] = useState('');
   const [showNewFolder, setShowNewFolder] = useState(false);
   const [newFolderName, setNewFolderName] = useState('');
+  const [selectedArchive, setSelectedArchive] = useState(null);
   const fileInputRef = useRef(null);
 
   const fetchContents = useCallback(async () => {
@@ -28,6 +31,12 @@ export default function VaultPage() {
   }, [currentFolder, search]);
 
   useEffect(() => { fetchContents(); }, [fetchContents]);
+
+  useEffect(() => {
+    const handleEsc = (e) => { if (e.key === 'Escape') setSelectedArchive(null); };
+    window.addEventListener('keydown', handleEsc);
+    return () => window.removeEventListener('keydown', handleEsc);
+  }, []);
 
   const createFolder = async () => {
     if (!newFolderName.trim()) return;
@@ -57,7 +66,8 @@ export default function VaultPage() {
     e.target.value = '';
   };
 
-  const toggleVisibility = async (archive) => {
+  const toggleVisibility = async (e, archive) => {
+    e.stopPropagation();
     const newVis = archive.visibility === 'private' ? 'public' : 'private';
     await fetch('/api/archives/' + archive.id, {
       method: 'PUT',
@@ -67,15 +77,12 @@ export default function VaultPage() {
     fetchContents();
   };
 
-  const deleteArchive = async (archive) => {
+  const deleteArchive = async (e, archive) => {
+    e.stopPropagation();
     if (!confirm('Delete "' + archive.title + '"?')) return;
     await fetch('/api/archives/' + archive.id, { method: 'DELETE' });
+    setSelectedArchive(null);
     fetchContents();
-  };
-
-  const categoryIcon = (type) => {
-    const icons = { image: '[IMG]', document: '[DOC]', writing: '[TXT]', other: '[FILE]' };
-    return icons[type] || '[FILE]';
   };
 
   const formatSize = (bytes) => {
@@ -124,19 +131,25 @@ export default function VaultPage() {
           {archives.length > 0 ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
               {archives.map(a => (
-                <div key={a.id} className="bg-white border border-gray-200 rounded-xl overflow-hidden hover:shadow-md transition-shadow">
-                  <div className="h-40 bg-gray-100 flex items-center justify-center">
-                    {a.mime_type?.startsWith('image/') ? <img src={'/api/file/' + a.file_path} alt={a.title} className="w-full h-full object-cover" /> : <span className="text-2xl font-mono text-gray-400">{categoryIcon(a.file_type)}</span>}
+                <div key={a.id} onClick={() => setSelectedArchive(a)} className="bg-white border border-gray-200 rounded-xl overflow-hidden hover:shadow-md transition-shadow cursor-pointer">
+                  <div className="h-48 overflow-hidden">
+                    <FilePreview
+                      filePath={a.file_path}
+                      mimeType={a.mime_type}
+                      fileType={a.file_type}
+                      title={a.title}
+                      size="card"
+                    />
                   </div>
                   <div className="p-3">
                     <h3 className="font-medium text-sm truncate">{a.title}</h3>
                     <div className="flex items-center justify-between mt-2">
                       <span className="text-xs text-gray-400">{formatSize(a.file_size)}</span>
                       <div className="flex items-center gap-1">
-                        <button onClick={() => toggleVisibility(a)} className={'text-xs px-2 py-1 rounded-full ' + (a.visibility === 'public' ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500')} title={a.visibility === 'public' ? 'Public - click to make private' : 'Private - click to make public'}>
+                        <button onClick={(e) => toggleVisibility(e, a)} className={'text-xs px-2 py-1 rounded-full ' + (a.visibility === 'public' ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500')}>
                           {a.visibility === 'public' ? 'Public' : 'Private'}
                         </button>
-                        <button onClick={() => deleteArchive(a)} className="text-xs text-red-400 hover:text-red-600 px-1">Del</button>
+                        <button onClick={(e) => deleteArchive(e, a)} className="text-xs text-red-400 hover:text-red-600 px-1">Del</button>
                       </div>
                     </div>
                   </div>
@@ -145,13 +158,16 @@ export default function VaultPage() {
             </div>
           ) : folders.length === 0 ? (
             <div className="text-center py-20">
-              <div className="text-5xl mb-4">&#x1F3DB;&#xFE0F;</div>
               <h2 className="text-xl font-semibold text-gray-700 mb-2">Your archive is empty</h2>
               <p className="text-gray-400 mb-6">Upload your first file to get started</p>
               <button onClick={() => fileInputRef.current?.click()} className="bg-violet-600 text-white px-6 py-3 rounded-lg font-medium hover:bg-violet-700">Upload Files</button>
             </div>
           ) : null}
         </>
+      )}
+
+      {selectedArchive && (
+        <FileModal archive={selectedArchive} onClose={() => setSelectedArchive(null)} />
       )}
     </div>
   );

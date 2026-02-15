@@ -19,7 +19,7 @@ export async function GET(request) {
     }
 
     const items = db.prepare(
-      "SELECT id, title, description, file_type, mime_type, file_size, created_at FROM archives WHERE user_id = ? AND visibility = 'public' ORDER BY created_at DESC"
+      "SELECT id, title, description, file_path, file_type, mime_type, file_size, created_at FROM archives WHERE user_id = ? AND visibility = 'public' ORDER BY created_at DESC"
     ).all(user.id);
 
     return NextResponse.json({
@@ -27,6 +27,7 @@ export async function GET(request) {
       items,
     });
   } catch (error) {
+    console.error('Portfolio error:', error);
     return NextResponse.json({ error: 'Failed' }, { status: 500 });
   }
 }
