@@ -49,36 +49,7 @@ CREATE TABLE IF NOT EXISTS audit_log (
     user_id TEXT,
     action TEXT NOT NULL,
     resource_type TEXT,
-    resource_id TEXT,<span class="ml-2" /><span class="inline-block w-3 h-3 rounded-full bg-neutral-a12 align-middle mb-[0.1rem]" />
-
-cat > lib/db/index.js << 'ENDOFFILE'
-const Database = require('better-sqlite3');
-const path = require('path');
-const fs = require('fs');
-
-const DATA_DIR = process.env.DATA_DIR || './data';
-const DB_PATH = path.join(DATA_DIR, 'archive.db');
-
-let db = null;
-
-function getDb() {
-  if (db) return db;
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-  db = new Database(DB_PATH);
-  db.pragma('journal_mode = WAL');
-  db.pragma('foreign_keys = ON');
-  db.pragma('busy_timeout = 5000');
-  return db;
-}
-
-function isSetupComplete() {
-  const database = getDb();
-  try {
-    const row = database.prepare('SELECT COUNT(*) as count FROM users').get();
-    return row.count > 0;
-  } catch {
-    return false;
-  }
-}
-
-module.exports = { getDb, isSetupComplete };
+    resource_id TEXT,
+    details TEXT DEFAULT '',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
