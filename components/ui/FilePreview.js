@@ -4,33 +4,53 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 
 function cleanObsidianMarkdown(text) {
-  var cleaned = text;
-  cleaned = cleaned.replace(/#[\w\/-]+/g, function(match) {
-    if (match.startsWith('#') && !match.startsWith('# ') && !match.startsWith('## ') && !match.startsWith('### ')) {
-      if (/^#{1,6}\s/.test(match)) return match;
-      return '<span class="inline-block bg-violet-100 dark:bg-violet-900/40 text-violet-700 dark:text-violet-300 text-xs px-1.5 py-0.5 rounded-full">' + match + '</span>';
+  if (!text) return '';
+  var result = '';
+  var i = 0;
+  while (i < text.length) {
+    if (text[i] === '!' && text[i+1] === '[' && text[i+2] === '[') {
+      var end = text.indexOf(']]', i + 3);
+      if (end !== -1) {
+        var inner = text.substring(i + 3, end);
+        result += '*[embedded: ' + inner + ']*';
+        i = end + 2;
+        continue;
+      }
     }
-    return match;
-  });
-  var LB = String.fromCharCode(91);
-  var RB = String.fromCharCode(93);
-  var embedPat = '!' + LB + LB + '([^' + RB + ']+)' + RB + RB;
-  cleaned = cleaned.replace(new RegExp(embedPat, 'g'), function(match, filename) {
-    return '*[embedded: ' + filename + ']*';
-  });
-  var aliasPat = LB + LB + '([^' + RB + '|]+)\\|([^' + RB + ']+)' + RB + RB;
-  cleaned = cleaned.replace(new RegExp(aliasPat, 'g'), function(match, link, display) {
-    return '**' + display + '**';
-  });
-  var linkPat = LB + LB + '([^' + RB + ']+)' + RB + RB;
-  cleaned = cleaned.replace(new RegExp(linkPat, 'g'), function(match, link) {
-    return '**' + link + '**';
-  });
-  return cleaned;
+    if (text[i] === '[' && text[i+1] === '[') {
+      var end2 = text.indexOf(']]', i + 2);
+      if (end2 !== -1) {
+        var inner2 = text.substring(i + 2, end2);
+        var pipeIdx = inner2.indexOf('|');
+        if (pipeIdx !== -1) {
+          result += '**' + inner2.substring(pipeIdx + 1) + '**';
+        } else {
+          result += '**' + inner2 + '**';
+        }
+        i = end2 + 2;
+        continue;
+      }
+    }
+    result += text[i];
+    i++;
+  }
+  return result;
+}
+
+function stripFrontmatter(text) {
+  if (!text) return '';
+  var trimmed = text.trim();
+  if (trimmed.startsWith('---')) {
+    var endIndex = trimmed.indexOf('---', 3);
+    if (endIndex !== -1) {
+      return trimmed.substring(endIndex + 3).trim();
+    }
+  }
+  return trimmed;
 }
 
 export default function FilePreview({ filePath, mimeType, fileType, title, size }) {
-  const fileUrl = '/api/file/' + filePath;
+  var fileUrl = '/api/file/' + filePath;
 
   if (!filePath) {
     return <FallbackIcon fileType={fileType} />;
@@ -44,7 +64,7 @@ export default function FilePreview({ filePath, mimeType, fileType, title, size 
     return <VideoPreview url={fileUrl} mimeType={mimeType} />;
   }
 
-  if (mimeType === 'text/markdown' || mimeType === 'text/x-markdown') {
+  if (mimeType && (mimeType.startsWith('text/markdown') || mimeType === 'text/x-markdown')) {
     return <MarkdownPreview url={fileUrl} />;
   }
 
@@ -52,7 +72,7 @@ export default function FilePreview({ filePath, mimeType, fileType, title, size 
     return <PdfPreview url={fileUrl} title={title} />;
   }
 
-  if (mimeType === 'text/plain') {
+  if (mimeType && mimeType.startsWith('text/plain')) {
     return <TextPreview url={fileUrl} />;
   }
 
@@ -86,14 +106,30 @@ function VideoPreview({ url, mimeType }) {
 }
 
 function MarkdownPreview({ url }) {
-  const [content, setContent] = useState(null);
-  const [loading, setLoading] = useState(true);
+  var _s = useState(null), content = _s[0], setContent = _s[1];
+  var _l = useState(true), loading = _l[0], setLoading = _l[1];
+  var _e = useState(null), error = _e[0], setError = _e[1];
 
-  useEffect(() => {
+  useEffect(function() {
+    setLoading(true);
+    setError(null);
+    setContent(null);
     fetch(url)
-      .then(r => r.text())
-      .then(text => { setContent(cleanObsidianMarkdown(text)); setLoading(false); })
-      .catch(() => setLoading(false));
+      .then(function(r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.text();
+      })
+      .then(function(text) {
+        var processed = stripFrontmatter(text);
+        processed = cleanObsidianMarkdown(processed);
+        setContent(processed);
+        setLoading(false);
+      })
+      .catch(function(err) {
+        console.error('MD preview error:', err);
+        setError(err.message);
+        setLoading(false);
+      });
   }, [url]);
 
   if (loading) {
@@ -104,7 +140,15 @@ function MarkdownPreview({ url }) {
     );
   }
 
-  if (!content) {
+  if (error) {
+    return (
+      <div className="w-full h-full flex items-center justify-center bg-red-50 dark:bg-red-900/20">
+        <span className="text-red-400 text-sm">Error: {error}</span>
+      </div>
+    );
+  }
+
+  if (!content || content.trim().length === 0) {
     return <FallbackIcon fileType="markdown" />;
   }
 
@@ -133,14 +177,14 @@ function MarkdownPreview({ url }) {
 }
 
 function TextPreview({ url }) {
-  const [content, setContent] = useState(null);
-  const [loading, setLoading] = useState(true);
+  var _s = useState(null), content = _s[0], setContent = _s[1];
+  var _l = useState(true), loading = _l[0], setLoading = _l[1];
 
-  useEffect(() => {
+  useEffect(function() {
     fetch(url)
-      .then(r => r.text())
-      .then(text => { setContent(text); setLoading(false); })
-      .catch(() => setLoading(false));
+      .then(function(r) { return r.text(); })
+      .then(function(text) { setContent(text); setLoading(false); })
+      .catch(function() { setLoading(false); });
   }, [url]);
 
   if (loading) {
@@ -174,7 +218,7 @@ function PdfPreview({ url, title }) {
 }
 
 function FallbackIcon({ fileType }) {
-  const icons = {
+  var icons = {
     image: 'IMG',
     video: 'VID',
     document: 'DOC',
@@ -182,7 +226,7 @@ function FallbackIcon({ fileType }) {
     writing: 'TXT',
     other: 'FILE'
   };
-  const colors = {
+  var colors = {
     image: 'bg-blue-50 dark:bg-blue-900/30 text-blue-400 dark:text-blue-300',
     video: 'bg-purple-50 dark:bg-purple-900/30 text-purple-400 dark:text-purple-300',
     document: 'bg-red-50 dark:bg-red-900/30 text-red-400 dark:text-red-300',

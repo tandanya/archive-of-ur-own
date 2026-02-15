@@ -19,12 +19,23 @@ export async function GET(request) {
     }
 
     const items = db.prepare(
-      "SELECT id, title, description, file_path, file_type, mime_type, file_size, created_at FROM archives WHERE user_id = ? AND visibility = 'public' ORDER BY created_at DESC"
+      "SELECT a.id, a.title, a.description, a.file_path, a.file_type, a.mime_type, a.file_size, a.folder_id, a.created_at, f.name as folder_name FROM archives a LEFT JOIN folders f ON a.folder_id = f.id WHERE a.user_id = ? AND a.visibility = 'public' ORDER BY a.created_at DESC"
     ).all(user.id);
+
+    const folders = db.prepare(
+      "SELECT DISTINCT f.id, f.name FROM folders f INNER JOIN archives a ON a.folder_id = f.id WHERE a.user_id = ? AND a.visibility = 'public' ORDER BY f.name ASC"
+    ).all(user.id);
+
+    var rootCount = 0;
+    for (var i = 0; i < items.length; i++) {
+      if (!items[i].folder_id) rootCount++;
+    }
 
     return NextResponse.json({
       profile: { username: user.username, displayName: user.display_name, bio: user.bio },
-      items,
+      items: items,
+      folders: folders,
+      rootCount: rootCount,
     });
   } catch (error) {
     console.error('Portfolio error:', error);

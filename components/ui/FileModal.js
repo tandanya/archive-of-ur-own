@@ -4,32 +4,59 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 
 function cleanObsidianMarkdown(text) {
-  var cleaned = text;
-  var LB = String.fromCharCode(91);
-  var RB = String.fromCharCode(93);
-  var embedPat = '!' + LB + LB + '([^' + RB + ']+)' + RB + RB;
-  cleaned = cleaned.replace(new RegExp(embedPat, 'g'), function(match, filename) {
-    return '*[embedded: ' + filename + ']*';
-  });
-  var aliasPat = LB + LB + '([^' + RB + '|]+)\\|([^' + RB + ']+)' + RB + RB;
-  cleaned = cleaned.replace(new RegExp(aliasPat, 'g'), function(match, link, display) {
-    return '**' + display + '**';
-  });
-  var linkPat = LB + LB + '([^' + RB + ']+)' + RB + RB;
-  cleaned = cleaned.replace(new RegExp(linkPat, 'g'), function(match, link) {
-    return '**' + link + '**';
-  });
-  return cleaned;
+  if (!text) return '';
+  var result = '';
+  var i = 0;
+  while (i < text.length) {
+    if (text[i] === '!' && text[i+1] === '[' && text[i+2] === '[') {
+      var end = text.indexOf(']]', i + 3);
+      if (end !== -1) {
+        var inner = text.substring(i + 3, end);
+        result += '*[embedded: ' + inner + ']*';
+        i = end + 2;
+        continue;
+      }
+    }
+    if (text[i] === '[' && text[i+1] === '[') {
+      var end2 = text.indexOf(']]', i + 2);
+      if (end2 !== -1) {
+        var inner2 = text.substring(i + 2, end2);
+        var pipeIdx = inner2.indexOf('|');
+        if (pipeIdx !== -1) {
+          result += '**' + inner2.substring(pipeIdx + 1) + '**';
+        } else {
+          result += '**' + inner2 + '**';
+        }
+        i = end2 + 2;
+        continue;
+      }
+    }
+    result += text[i];
+    i++;
+  }
+  return result;
+}
+
+function stripFrontmatter(text) {
+  if (!text) return '';
+  var trimmed = text.trim();
+  if (trimmed.startsWith('---')) {
+    var endIndex = trimmed.indexOf('---', 3);
+    if (endIndex !== -1) {
+      return trimmed.substring(endIndex + 3).trim();
+    }
+  }
+  return trimmed;
 }
 
 export default function FileModal({ archive, onClose }) {
   if (!archive) return null;
 
-  const fileUrl = '/api/file/' + archive.file_path;
+  var fileUrl = '/api/file/' + archive.file_path;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-80" onClick={onClose}>
-      <div className="relative max-w-5xl w-full max-h-[90vh] mx-4" onClick={e => e.stopPropagation()}>
+      <div className="relative max-w-5xl w-full max-h-[90vh] mx-4" onClick={function(e) { e.stopPropagation(); }}>
         <button
           onClick={onClose}
           className="absolute -top-10 right-0 text-white text-sm hover:text-gray-300 z-10"
@@ -89,11 +116,11 @@ function FullPreview({ fileUrl, mimeType, fileType, title }) {
     );
   }
 
-  if (mimeType === 'text/markdown' || mimeType === 'text/x-markdown') {
+  if (mimeType && (mimeType.startsWith('text/markdown') || mimeType === 'text/x-markdown')) {
     return <FullMarkdown url={fileUrl} />;
   }
 
-  if (mimeType === 'text/plain') {
+  if (mimeType && mimeType.startsWith('text/plain')) {
     return <FullText url={fileUrl} />;
   }
 
@@ -112,14 +139,27 @@ function FullPreview({ fileUrl, mimeType, fileType, title }) {
 }
 
 function FullMarkdown({ url }) {
-  const [content, setContent] = useState(null);
-  const [loading, setLoading] = useState(true);
+  var _s = useState(null), content = _s[0], setContent = _s[1];
+  var _l = useState(true), loading = _l[0], setLoading = _l[1];
 
-  useEffect(() => {
-    fetch(url).then(r => r.text()).then(text => {
-      setContent(cleanObsidianMarkdown(text));
-      setLoading(false);
-    }).catch(() => setLoading(false));
+  useEffect(function() {
+    setLoading(true);
+    setContent(null);
+    fetch(url)
+      .then(function(r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.text();
+      })
+      .then(function(text) {
+        var processed = stripFrontmatter(text);
+        processed = cleanObsidianMarkdown(processed);
+        setContent(processed);
+        setLoading(false);
+      })
+      .catch(function(err) {
+        console.error('MD modal error:', err);
+        setLoading(false);
+      });
   }, [url]);
 
   if (loading) return <div className="p-8 text-center text-gray-400 dark:text-gray-500">Loading note...</div>;
@@ -145,11 +185,14 @@ function FullMarkdown({ url }) {
 }
 
 function FullText({ url }) {
-  const [content, setContent] = useState(null);
-  const [loading, setLoading] = useState(true);
+  var _s = useState(null), content = _s[0], setContent = _s[1];
+  var _l = useState(true), loading = _l[0], setLoading = _l[1];
 
-  useEffect(() => {
-    fetch(url).then(r => r.text()).then(text => { setContent(text); setLoading(false); }).catch(() => setLoading(false));
+  useEffect(function() {
+    fetch(url)
+      .then(function(r) { return r.text(); })
+      .then(function(text) { setContent(text); setLoading(false); })
+      .catch(function() { setLoading(false); });
   }, [url]);
 
   if (loading) return <div className="p-8 text-center text-gray-400 dark:text-gray-500">Loading...</div>;
@@ -163,8 +206,8 @@ function FullText({ url }) {
 
 function formatSize(bytes) {
   if (bytes === 0) return '0 B';
-  const k = 1024;
-  const sizes = ['B', 'KB', 'MB', 'GB'];
-  const i = Math.floor(Math.log(bytes) / Math.log(k));
+  var k = 1024;
+  var sizes = ['B', 'KB', 'MB', 'GB'];
+  var i = Math.floor(Math.log(bytes) / Math.log(k));
   return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
 }
