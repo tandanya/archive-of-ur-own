@@ -4,6 +4,13 @@
 
 A self-hosted, open-source personal archive for people who want to own their data — not rent it from a cloud company that might breach it, mine it, or shut down tomorrow.
 
+
+---
+
+## Demo
+
+![Archive of Ur Own Demo](demo.gif)
+
 ---
 
 ## Why This Exists
@@ -165,12 +172,6 @@ For HTTPS, put Caddy or nginx in front as a reverse proxy.
     |   |-- storage/index.js           File operations
     |   |-- utils/constants.js         Config and helpers
     |-- data/                          SQLite DB + uploads (gitignored)
-
----
-
-## Demo
-
-![Archive of Ur Own Demo](demo.gif)
 
 ---
 
