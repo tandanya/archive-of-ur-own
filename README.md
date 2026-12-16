@@ -2,7 +2,7 @@
 
 **Your life's work on your own server, accessible from any secure connection.**
 
-A self-hosted, open-source personal archive for people who want to own their data — not rent it from a cloud company that might breach it, mine it, or shut down tomorrow.
+A self-hosted, open-source personal archive for someone who wants to own their data rather than rent it from a cloud company that might breach it, mine it, or shut down tomorrow.
 
 
 ---
